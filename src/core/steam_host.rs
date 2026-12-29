@@ -329,32 +329,9 @@ pub fn start_steam_detached(args: &[&str]) -> Result<()> {
 /// Whether `loginusers.vdf` records an account Steam signs in on its own.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn loginusers_auto_login(text: &str) -> bool {
-    let mut account = false;
-    let mut auto_login = false;
-    for line in text.lines() {
-        let parts = crate::core::acf::extract_quoted_values(line.trim());
-        match parts.as_slice() {
-            // SteamID64 starts a new account block
-            [id] if id.len() >= 17 && id.chars().all(|c| c.is_ascii_digit()) => {
-                account = false;
-                auto_login = false;
-            }
-            [key, value] if key.eq_ignore_ascii_case("AccountName") => {
-                account = !value.is_empty();
-            }
-            [key, value]
-                if key.eq_ignore_ascii_case("AutoLogin")
-                    || key.eq_ignore_ascii_case("AllowAutoLogin") =>
-            {
-                auto_login = value == "1";
-            }
-            _ => {}
-        }
-        if account && auto_login {
-            return true;
-        }
-    }
-    false
+    crate::core::login_users::parse(text)
+        .iter()
+        .any(|u| u.auto_login && !u.account_name.is_empty())
 }
 
 /// Latest logged-on state in connection-log text.

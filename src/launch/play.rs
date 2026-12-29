@@ -393,6 +393,17 @@ pub async fn play(
         _ => steam,
     };
     let launch_timeout = launch_timeout.unwrap_or(DEFAULT_LAUNCH_TIMEOUT);
+    // Only Steam itself can start games for its own account, and updates them.
+    let host_account = client.uses_host_account();
+    if host_account && !steam {
+        return Err(TypedError::new(
+            ErrorKind::AuthRequired,
+            "not logged in — run `aurelia login` first, or add `--steam` to play with the \
+             account Steam is signed in with",
+        )
+        .into());
+    }
+    let no_update = no_update || host_account;
     let mut game = find_game(client, app_id).await?;
 
     // A game whose only local copy lives in the Steam-Wine client's own library
@@ -502,7 +513,7 @@ pub async fn play(
     // install simply won't launch — so for them the pre-launch update is
     // *required*, not best-effort: any failure aborts the launch (running the old
     // build would just fail cryptically) and `--no-update` is ignored.
-    let update_required = game.is_installed && game.is_family_shared;
+    let update_required = game.is_installed && game.is_family_shared && !host_account;
 
     // Pull the latest build before launching. For owned games this is best-effort
     // (a failed check/download must not stop the user playing what's installed);

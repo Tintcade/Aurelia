@@ -151,3 +151,19 @@ fn truncated_shard_is_rejected() {
         assert_eq!(shard_to_v41(&bytes[..len]), None, "{len}");
     }
 }
+
+#[test]
+fn an_app_reads_as_the_text_steam_sends() {
+    let tmp = tempfile::tempdir().unwrap();
+    write_shard(tmp.path(), 730, app(r#"Say "Hi" \o/"#));
+    assert_eq!(app_text(tmp.path(), 440), None);
+    assert_eq!(
+        app_text(tmp.path(), 730).as_deref(),
+        Some(concat!(
+            "\"appinfo\"\n{\n",
+            "\t\"common\"\n\t{\n",
+            "\t\t\"name\"\t\t\"Say \\\"Hi\\\" \\\\o/\"\n",
+            "\t}\n}\n"
+        ))
+    );
+}

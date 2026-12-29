@@ -34,6 +34,7 @@ Commands:
   available       Report whether a game is installed and its files are present on disk
   drm             Verify a game's DRM tickets headlessly
   account         Show account details for the logged-in user
+  accounts        List the accounts Steam remembers on this computer
   dlc             List a game's DLC
   enable          Enable an installed DLC for its base game
   disable         Disable a DLC for its base game
@@ -90,6 +91,26 @@ Options:
   -j, --json        Emit output (and errors) as JSON. Works with every command
   -v, --verbose...  Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
   -h, --help        Print help
+
+===== aurelia accounts =====
+List the accounts Steam remembers on this computer.
+
+Reads Steam's `config/loginusers.vdf`, so it works offline and without `aurelia login`. `*` marks the account Steam used last. The file names accounts but holds no password or token: to act as one of them, log in with `aurelia login`, which suggests the marked account.
+
+Usage: aurelia accounts [OPTIONS]
+
+Options:
+      --steam-dir <DIR>
+          Steam folder to read; default the one in use
+
+  -j, --json
+          Emit output (and errors) as JSON. Works with every command
+
+  -v, --verbose...
+          Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
+
+  -h, --help
+          Print help (see a summary with '-h')
 
 ===== aurelia achievements =====
 Show the logged-in user's achievements for a game
@@ -1494,6 +1515,19 @@ Options:
   -v, --verbose...  Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
   -h, --help        Print help
 
+===== aurelia host-licence =====
+Ask the running Steam about a licence (internal)
+
+Usage: aurelia host-licence [OPTIONS] <APP_ID>
+
+Arguments:
+  <APP_ID>  
+
+Options:
+  -j, --json        Emit output (and errors) as JSON. Works with every command
+  -v, --verbose...  Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
+  -h, --help        Print help
+
 ===== aurelia image =====
 Download a game's cover/header artwork to the local image cache
 
@@ -1757,7 +1791,7 @@ Authenticate with Steam and persist the session
 Usage: aurelia login [OPTIONS]
 
 Options:
-  -u, --username <USERNAME>  Steam account name (prompted if omitted)
+  -u, --username <USERNAME>  Steam account name (prompted if omitted, suggesting Steam's last account)
   -p, --password <PASSWORD>  Password (prompted, or AURELIA_PASSWORD)
   -g, --guard <GUARD>        Steam Guard code, if known
   -q, --qr                   Log in via Steam Mobile QR code

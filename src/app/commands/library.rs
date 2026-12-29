@@ -7,7 +7,7 @@ use aurelia::library::art::library_art;
 use aurelia::library::listing::{ListRequest, list_games};
 use aurelia::web::steam_urls;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 pub(crate) async fn cmd_list(request: ListRequest, json: bool) -> Result<()> {
     let (online, show_pics_type) = (request.online_required, request.licensed);
@@ -126,6 +126,39 @@ pub(crate) async fn cmd_list(request: ListRequest, json: bool) -> Result<()> {
         );
     } else {
         cli_println!("\n{} game(s).", games.len());
+    }
+    Ok(())
+}
+
+/// `aurelia accounts`: accounts from Steam's `loginusers.vdf`.
+pub(crate) async fn cmd_accounts(steam_dir: Option<std::path::PathBuf>, json: bool) -> Result<()> {
+    let Some(root) = steam_dir.or_else(aurelia::core::config::detect_steam_path) else {
+        anyhow::bail!("no Steam installation found; pass --steam-dir");
+    };
+    let users = aurelia::core::login_users::read(&root)
+        .await
+        .with_context(|| format!("could not read the accounts in {}", root.display()))?;
+    if json {
+        print_json(&users);
+        return Ok(());
+    }
+    if users.is_empty() {
+        cli_println!("Steam remembers no accounts in {}.", root.display());
+        return Ok(());
+    }
+    let active = aurelia::core::login_users::active(&users).map(|u| u.steam_id);
+    for user in &users {
+        let mark = if Some(user.steam_id) == active {
+            '*'
+        } else {
+            ' '
+        };
+        cli_println!(
+            "{mark} {}  {}  {}",
+            user.steam_id,
+            user.account_name,
+            user.persona_name
+        );
     }
     Ok(())
 }

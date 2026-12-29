@@ -369,6 +369,7 @@ Run `aurelia --help` for every subcommand, or `aurelia <command> --help` for one
 
 ```bash
 aurelia login                     # sign in (password + Steam Guard, or --qr)
+aurelia accounts                  # accounts Steam remembers here (no login needed)
 aurelia list --installed          # your installed games with app ids
 aurelia search "<title>"          # find a game's app id
 aurelia install <appid>           # download a game (--library <path> picks a drive)
@@ -414,6 +415,10 @@ a standalone install. Each config directory gets its own session daemon.
 - **Licences.** `play` only starts games the signed-in account may play: owned (free licences
   included), shared through Steam Family, or confirmed by a Steam ownership ticket. Anything
   else is refused with `access_denied` before an update or launch.
+- **Playing without a login.** With no session stored, `play <appid> --steam` (Linux) uses the
+  account the running Steam client is signed in with. Steam confirms the licence and the
+  launch data comes from its cache; no token or password is read. Installing still needs
+  `aurelia login`.
 - **Launch options.** Per-game launch options use Steam's syntax, including `%command%`
   wrappers and `NAME=value` environment variables. See
   [Launch options](https://github.com/Drackrath/Aurelia/wiki/Usage-Launching#launch-options).

@@ -650,7 +650,10 @@ impl SteamClient {
             }
         }
 
-        let cloud_enabled = launcher_config.cloud_sync_enabled(app.app_id) && !self.is_offline();
+        let cloud_enabled = launcher_config.cloud_sync_enabled(app.app_id)
+            && !self.is_offline()
+            // Steam syncs its own account.
+            && !self.uses_host_account();
         let mut cloud_client = None;
         let mut cloud_resolver = None;
         let mut cloud_specs: Vec<crate::library::cloud_sync::UfsSaveSpec> = Vec::new();

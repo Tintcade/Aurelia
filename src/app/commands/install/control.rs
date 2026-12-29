@@ -162,7 +162,8 @@ pub(crate) async fn cmd_install_forget(app_id: u32, delete_files: bool, json: bo
 }
 
 pub(crate) async fn cmd_uninstall(app_id: u32, delete_prefix: bool, json: bool) -> Result<()> {
-    let client = authed_client().await?;
+    // Only touches local files.
+    let client = restored_client().await?;
     client
         .uninstall_game(app_id, delete_prefix)
         .await

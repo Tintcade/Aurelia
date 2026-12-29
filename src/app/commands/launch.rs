@@ -101,12 +101,41 @@ pub(crate) async fn install_pinned_now(app_id: u32, json: bool) -> Result<bool> 
     play::install_pinned(&mut client, app_id, &play_reporter(json, app_id)).await
 }
 
+/// Aurelia's own login, else the running Steam's account.
+async fn play_client() -> Result<SteamClient> {
+    use aurelia::session::{StoredSession, peek_stored_session};
+    if matches!(peek_stored_session().await, StoredSession::None)
+        && aurelia::core::steam_host::is_steam_running()
+    {
+        tracing::info!("no login stored; using the account Steam is signed in with");
+        return SteamClient::for_host_account();
+    }
+    authed_client().await
+}
+
+/// `aurelia host-licence <app_id>`: see [`aurelia::core::host_account`].
+pub(crate) fn cmd_host_licence(app_id: u32) -> ! {
+    use aurelia::core::host_account::{LICENSED, NO_ANSWER, NOT_LICENSED, is_licensed_here};
+    let code = match is_licensed_here(app_id) {
+        Some(true) => LICENSED,
+        Some(false) => NOT_LICENSED,
+        None => NO_ANSWER,
+    };
+    // Skips the exit handlers of Valve's library.
+    #[cfg(unix)]
+    unsafe {
+        libc::_exit(code)
+    }
+    #[cfg(not(unix))]
+    std::process::exit(code)
+}
+
 /// `aurelia play <app_id>`.
 pub(crate) async fn cmd_play(mut request: PlayRequest, json: bool) -> Result<()> {
     let app_id = request.app_id;
     // Fail before logging on.
     play::check_request(&mut request).await?;
-    let mut client = authed_client().await?;
+    let mut client = play_client().await?;
     let done = play::play(&mut client, request, play_reporter(json, app_id)).await?;
     if !json {
         cli_println!("Finished playing {}.", done.name);

@@ -140,31 +140,8 @@ async fn locate_localconfig(root: &Path) -> Option<PathBuf> {
 /// Resolve the 32-bit account id of the `MostRecent` user from
 /// `config/loginusers.vdf`.
 async fn most_recent_account_id(root: &Path) -> Option<u32> {
-    let path = root.join("config/loginusers.vdf");
-    let text = tokio::fs::read_to_string(&path).await.ok()?;
-
-    // Walk the users block, tracking the SteamID64 of the entry whose
-    // "MostRecent" is "1".
-    let mut current_id64: Option<u64> = None;
-    let mut fallback: Option<u64> = None;
-    for line in text.lines() {
-        let parts = extract_quoted_values(line.trim());
-        match parts.as_slice() {
-            [id] if id.chars().all(|c| c.is_ascii_digit()) && id.len() >= 17 => {
-                current_id64 = id.parse::<u64>().ok();
-                if fallback.is_none() {
-                    fallback = current_id64;
-                }
-            }
-            [key, value] if key.eq_ignore_ascii_case("MostRecent") && value == "1" => {
-                if let Some(id64) = current_id64 {
-                    return account_id_from_id64(id64);
-                }
-            }
-            _ => {}
-        }
-    }
-    fallback.and_then(account_id_from_id64)
+    let users = crate::core::login_users::read(root).await.ok()?;
+    crate::core::login_users::active(&users).and_then(|u| account_id_from_id64(u.steam_id))
 }
 
 /// Convert a public-universe SteamID64 to its 32-bit account id (the value used
