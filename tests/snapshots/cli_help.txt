@@ -184,11 +184,13 @@ Send and read direct chat messages
 Usage: aurelia chat [OPTIONS] <COMMAND>
 
 Commands:
-  send     Send a direct message to a friend (by SteamID64)
-  invite   Invite a friend (by SteamID64) into your running game
-  history  Show recent messages exchanged with a friend (by SteamID64)
-  open     Open an interactive live chat with a friend: type lines to send, incoming messages stream in. End with Ctrl-D (Ctrl-Z on Windows). With `--json`, emits one JSON event per line and reads message text from stdin lines
-  help     Print this message or the help of the given subcommand(s)
+  send      Send a direct message to a friend (by SteamID64)
+  invite    Invite a friend (by SteamID64) into your running game
+  history   Show recent messages exchanged with a friend (by SteamID64)
+  sessions  List conversations with recent messages and how many are unread
+  stickers  List the stickers and emoticons you own. Send one with `chat send <steamid> "/sticker <name>"`
+  open      Open an interactive live chat with a friend: type lines to send, incoming messages stream in. End with Ctrl-D (Ctrl-Z on Windows). With `--json`, emits one JSON event per line and reads message text from stdin lines
+  help      Print this message or the help of the given subcommand(s)
 
 Options:
   -j, --json        Emit output (and errors) as JSON. Works with every command
@@ -205,6 +207,7 @@ Arguments:
 
 Options:
   -n, --count <COUNT>  How many recent messages to fetch [default: 20]
+      --bbcode         Keep the markup of stickers and emoticons
   -j, --json           Emit output (and errors) as JSON. Works with every command
   -v, --verbose...     Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
   -h, --help           Print help
@@ -245,6 +248,27 @@ Usage: aurelia chat send [OPTIONS] <STEAMID> <MESSAGE>...
 Arguments:
   <STEAMID>     
   <MESSAGE>...  The message text (all remaining words are joined with spaces)
+
+Options:
+  -j, --json        Emit output (and errors) as JSON. Works with every command
+  -v, --verbose...  Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
+  -h, --help        Print help
+
+===== aurelia chat sessions =====
+List conversations with recent messages and how many are unread
+
+Usage: aurelia chat sessions [OPTIONS]
+
+Options:
+      --since <SINCE>  Only those with a message after this unix time [default: 0]
+  -j, --json           Emit output (and errors) as JSON. Works with every command
+  -v, --verbose...     Increase log verbosity (repeatable: -v, -vv, -vvv). Without it only warnings and errors are logged. -v adds progress/debug logs and a launched game's own output; -vv/-vvv unmute the Steam networking stack so a stalled command shows where it is stuck. `RUST_LOG` / `AURELIA_LOG` override the logs
+  -h, --help           Print help
+
+===== aurelia chat stickers =====
+List the stickers and emoticons you own. Send one with `chat send <steamid> "/sticker <name>"`
+
+Usage: aurelia chat stickers [OPTIONS]
 
 Options:
   -j, --json        Emit output (and errors) as JSON. Works with every command
