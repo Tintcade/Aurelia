@@ -67,6 +67,7 @@ impl SteamClient {
             restore_error: None,
             steam_files: Default::default(),
             device_name: default_device_name(),
+            host_account: false,
         })
     }
 
@@ -87,7 +88,22 @@ impl SteamClient {
             restore_error: None,
             steam_files: Default::default(),
             device_name: default_device_name(),
+            host_account: false,
         }
+    }
+
+    /// A client without its own login, for what the running Steam's account can
+    /// do: licences come from Steam, app data from its cache.
+    pub fn for_host_account() -> Result<Self> {
+        Ok(Self {
+            host_account: true,
+            ..Self::new()?
+        })
+    }
+
+    /// Whether this client acts for the running Steam's account.
+    pub fn uses_host_account(&self) -> bool {
+        self.host_account
     }
 
     /// Report the confirmation methods Steam allows during later password logins.

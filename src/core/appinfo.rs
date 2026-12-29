@@ -75,6 +75,47 @@ fn read(steam_root: &Path, shards: impl IntoIterator<Item = u32>) -> Vec<Vec<u8>
         .collect()
 }
 
+/// One app's data from the cache, as the text Steam's servers would send.
+pub fn app_text(steam_root: &Path, app_id: u32) -> Option<String> {
+    let key = app_id.to_string();
+    read_for_apps(steam_root, &[app_id])
+        .iter()
+        .find_map(|bytes| {
+            let vdf = steam_vdf_parser::parse_appinfo(bytes).ok()?;
+            let app = vdf.value().get(&key)?.get("appinfo")?;
+            app.as_obj()?;
+            let mut out = String::new();
+            write_text(&mut out, "appinfo", app, 0);
+            Some(out)
+        })
+}
+
+fn write_text(out: &mut String, key: &str, value: &steam_vdf_parser::Value<'_>, depth: usize) {
+    use steam_vdf_parser::Value;
+    let quoted = |text: &str| {
+        let text = text.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("\"{text}\"")
+    };
+    let indent = "\t".repeat(depth);
+    let leaf = match value {
+        Value::Obj(children) => {
+            out.push_str(&format!("{indent}{}\n{indent}{{\n", quoted(key)));
+            for (key, value) in children.iter() {
+                write_text(out, key, value, depth + 1);
+            }
+            out.push_str(&format!("{indent}}}\n"));
+            return;
+        }
+        Value::Str(text) => text.to_string(),
+        Value::I32(number) => number.to_string(),
+        Value::U64(number) => number.to_string(),
+        Value::Float(number) => number.to_string(),
+        Value::Pointer(number) => number.to_string(),
+        Value::Color(_) => return,
+    };
+    out.push_str(&format!("{indent}{}\t\t{}\n", quoted(key), quoted(&leaf)));
+}
+
 fn shard_path(appcache: &Path, shard: u32) -> PathBuf {
     appcache
         .join("appinfo")

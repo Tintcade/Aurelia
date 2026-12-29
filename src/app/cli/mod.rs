@@ -381,6 +381,17 @@ pub(crate) enum Command {
     Drm { app_id: u32 },
     /// Show account details for the logged-in user.
     Account,
+    /// List the accounts Steam remembers on this computer.
+    #[command(long_about = "List the accounts Steam remembers on this computer.\n\n\
+        Reads Steam's `config/loginusers.vdf`, so it works offline and without \
+        `aurelia login`. `*` marks the account Steam used last. The file names accounts \
+        but holds no password or token: to act as one of them, log in with \
+        `aurelia login`, which suggests the marked account.")]
+    Accounts {
+        /// Steam folder to read; default the one in use.
+        #[arg(long, value_name = "DIR")]
+        steam_dir: Option<std::path::PathBuf>,
+    },
     /// List a game's DLC.
     Dlc {
         app_id: u32,
@@ -433,6 +444,9 @@ pub(crate) enum Command {
         #[arg(short = 'p', long, requires = "list")]
         probe: bool,
     },
+    /// Ask the running Steam about a licence (internal).
+    #[command(hide = true, name = aurelia::core::host_account::LICENCE_COMMAND)]
+    HostLicence { app_id: u32 },
     /// Dump raw PICS appinfo sections (maintainer tool).
     #[command(hide = true)]
     Appinfo { app_id: u32 },
@@ -708,7 +722,7 @@ pub(crate) enum DaemonCommand {
 /// `aurelia login` flags.
 #[derive(clap::Args)]
 pub(crate) struct LoginArgs {
-    /// Steam account name (prompted if omitted).
+    /// Steam account name (prompted if omitted, suggesting Steam's last account).
     #[arg(short, long)]
     pub(crate) username: Option<String>,
     /// Password (prompted, or AURELIA_PASSWORD).

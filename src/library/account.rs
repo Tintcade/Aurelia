@@ -195,6 +195,18 @@ where
 /// Refuse games this account can't play.
 pub async fn require_licence(client: &SteamClient, game: &mut LibraryGame) -> Result<()> {
     let app_id = game.app_id;
+    if client.uses_host_account() {
+        return match crate::core::host_account::is_licensed(app_id).await {
+            Some(true) => Ok(()),
+            Some(false) => Err(no_licence(game)),
+            None => Err(TypedError::new(
+                ErrorKind::AuthRequired,
+                "Steam is not running or not signed in, so it could not confirm the licence; \
+                 start Steam or run `aurelia login`",
+            )
+            .into()),
+        };
+    }
     let family = async {
         Ok(client
             .fetch_family_shared_apps()
@@ -224,16 +236,20 @@ pub async fn require_licence(client: &SteamClient, game: &mut LibraryGame) -> Re
         }
         // Keep the LastOwner-based flag.
         Some(Licence::Licensed) => Ok(()),
-        None => Err(TypedError::new(
-            ErrorKind::AccessDenied,
-            format!(
-                "this Steam account has no licence for {} (app {app_id}), \
-                 neither owned nor shared through Steam Family",
-                game.name
-            ),
-        )
-        .into()),
+        None => Err(no_licence(game)),
     }
+}
+
+fn no_licence(game: &LibraryGame) -> anyhow::Error {
+    TypedError::new(
+        ErrorKind::AccessDenied,
+        format!(
+            "this Steam account has no licence for {} (app {}), \
+             neither owned nor shared through Steam Family",
+            game.name, game.app_id
+        ),
+    )
+    .into()
 }
 
 /// Why the installed game wants Steam.

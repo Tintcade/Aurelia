@@ -120,6 +120,10 @@ fn must_run_locally(cli: &Cli) -> bool {
             // `capabilities` describes this binary.
             Command::Kill
                 | Command::Capabilities { .. }
+                // Only reads a local file.
+                | Command::Accounts { .. }
+                // Ends its process.
+                | Command::HostLicence { .. }
                 // `prefix open` needs this session's display.
                 | Command::Prefix { .. }
                 | Command::Daemon {
@@ -383,6 +387,7 @@ async fn run(mut cli: Cli) -> Result<()> {
             .await
         }
         Command::Account => cmd_account(json).await,
+        Command::Accounts { steam_dir } => cmd_accounts(steam_dir, json).await,
         Command::Collections { command } => match command {
             CollectionsCommand::List => cmd_collections_list(json).await,
             CollectionsCommand::Show { name } => cmd_collections_show(name, json).await,
@@ -702,6 +707,7 @@ async fn run(mut cli: Cli) -> Result<()> {
             }
         }
         Command::Tags { dump } => cmd_tags(dump, json).await,
+        Command::HostLicence { app_id } => cmd_host_licence(app_id),
         Command::Appinfo { app_id } => cmd_appinfo(app_id).await,
         Command::Config { command } => match command {
             ConfigCommand::Show => cmd_config_show(json).await,

@@ -101,3 +101,11 @@ fn reported_keeps_its_kind() {
     assert_eq!(classify(&err).kind, ErrorKind::Timeout);
     assert_eq!(classify(&err).kind.exit_code(), 82);
 }
+
+#[test]
+fn only_enter_takes_the_suggested_username() {
+    let choose = |typed: Option<&str>| chosen_username(typed.map(Into::into), "steam".into());
+    assert_eq!(choose(Some("\n")), "steam");
+    assert_eq!(choose(Some(" other \n")), "other");
+    assert_eq!(choose(None), "");
+}

@@ -5,6 +5,7 @@ use crate::app::output;
 
 use crate::app::commands::common::*;
 
+use std::io::Write as _;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -47,6 +48,35 @@ async fn warn_if_already_logged_in() {
             cli_eprintln!("Warning: an existing session is active — logging in again replaces it.")
         }
         StoredSession::None => {}
+    }
+}
+
+/// Login name of the account Steam used last.
+async fn steam_account_name() -> Option<String> {
+    let root = aurelia::core::config::detect_steam_path()?;
+    let users = aurelia::core::login_users::read(&root).await.ok()?;
+    aurelia::core::login_users::active(&users)
+        .map(|u| u.account_name.clone())
+        .filter(|name| !name.is_empty())
+}
+
+/// Ask for the username; Enter takes the suggestion.
+fn prompt_username(suggestion: Option<String>) -> Result<String> {
+    let Some(name) = suggestion else {
+        return prompt_line("Steam username: ");
+    };
+    cli_eprint!("Steam username [{name}]: ");
+    std::io::stderr().flush().ok();
+    let typed = output::read_line_opt_blocking().context("failed reading input")?;
+    Ok(chosen_username(typed, name))
+}
+
+/// A closed stdin chooses nothing.
+fn chosen_username(typed: Option<String>, suggestion: String) -> String {
+    match typed.as_deref().map(str::trim) {
+        None => String::new(),
+        Some("") => suggestion,
+        Some(name) => name.to_string(),
     }
 }
 
@@ -106,7 +136,7 @@ pub(crate) async fn cmd_login(args: crate::app::cli::LoginArgs, json: bool) -> R
         Some(u) => u,
         None => {
             warn_if_already_logged_in().await;
-            prompt_line("Steam username: ")?
+            prompt_username(steam_account_name().await)?
         }
     };
     // Empty or closed stdin: stop here.

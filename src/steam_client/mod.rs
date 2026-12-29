@@ -113,6 +113,8 @@ pub struct SteamClient {
     steam_files: steam_files::SteamFileAccess,
     /// Name Steam shows for sign-ins.
     device_name: String,
+    /// No own login; see [`SteamClient::for_host_account`].
+    pub(crate) host_account: bool,
 }
 
 // SteamClient methods are implemented across these submodules.
@@ -347,6 +349,9 @@ impl SteamClient {
         appid: u32,
         job_context: &'static str,
     ) -> Result<Vec<u8>> {
+        if self.host_account {
+            return host_app_buffer(appid).await;
+        }
         pics_app_buffer(self.require_connection()?, appid, job_context).await
     }
 
@@ -385,6 +390,15 @@ impl SteamClient {
 
         None
     }
+}
+
+/// App data from the Steam client's own cache.
+async fn host_app_buffer(appid: u32) -> Result<Vec<u8>> {
+    let root = crate::core::steam_host::host_steam_client_path();
+    tokio::task::spawn_blocking(move || crate::core::appinfo::app_text(&root?, appid))
+        .await?
+        .map(String::into_bytes)
+        .ok_or_else(|| anyhow!("Steam has no data about app {appid} on this computer yet"))
 }
 
 #[cfg(test)]
