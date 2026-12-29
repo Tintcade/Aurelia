@@ -411,7 +411,13 @@ async fn run(mut cli: Cli) -> Result<()> {
             ChatCommand::Send { steamid, message } => {
                 cmd_chat_send(steamid, message.join(" "), json).await
             }
-            ChatCommand::History { steamid, count } => cmd_chat_history(steamid, count, json).await,
+            ChatCommand::History {
+                steamid,
+                count,
+                bbcode,
+            } => cmd_chat_history(steamid, count, bbcode, json).await,
+            ChatCommand::Sessions { since } => cmd_chat_sessions(since, json).await,
+            ChatCommand::Stickers => cmd_chat_stickers(json).await,
             ChatCommand::Invite {
                 steamid,
                 app_id,

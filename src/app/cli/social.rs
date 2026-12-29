@@ -81,7 +81,19 @@ pub(crate) enum ChatCommand {
         /// How many recent messages to fetch.
         #[arg(short = 'n', long, default_value_t = 20)]
         count: u32,
+        /// Keep the markup of stickers and emoticons.
+        #[arg(long)]
+        bbcode: bool,
     },
+    /// List conversations with recent messages and how many are unread.
+    Sessions {
+        /// Only those with a message after this unix time.
+        #[arg(long, default_value_t = 0)]
+        since: u32,
+    },
+    /// List the stickers and emoticons you own. Send one with
+    /// `chat send <steamid> "/sticker <name>"`.
+    Stickers,
     /// Open an interactive live chat with a friend: type lines to send, incoming
     /// messages stream in. End with Ctrl-D (Ctrl-Z on Windows). With `--json`,
     /// emits one JSON event per line and reads message text from stdin lines.

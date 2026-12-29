@@ -209,10 +209,44 @@ pub(crate) async fn cmd_chat_invite(
     Ok(())
 }
 
+/// `aurelia chat sessions`: list conversations with recent messages.
+pub(crate) async fn cmd_chat_sessions(since: u32, json: bool) -> Result<()> {
+    let sessions = authed_client().await?.chat_sessions(since).await?;
+    if json {
+        print_json(&sessions);
+        return Ok(());
+    }
+    for s in &sessions {
+        cli_println!("{} [{}] {} unread", s.steamid, s.last_message, s.unread);
+    }
+    Ok(())
+}
+
+/// `aurelia chat stickers`: list owned stickers and emoticons.
+pub(crate) async fn cmd_chat_stickers(json: bool) -> Result<()> {
+    let owned = authed_client().await?.chat_stickers().await?;
+    if json {
+        print_json(&owned);
+        return Ok(());
+    }
+    for name in &owned.stickers {
+        cli_println!("/sticker {name}");
+    }
+    for name in &owned.emoticons {
+        cli_println!(":{name}:");
+    }
+    Ok(())
+}
+
 /// `aurelia chat history <steamid>`: show recent messages with a friend.
-pub(crate) async fn cmd_chat_history(steamid: u64, count: u32, json: bool) -> Result<()> {
+pub(crate) async fn cmd_chat_history(
+    steamid: u64,
+    count: u32,
+    bbcode: bool,
+    json: bool,
+) -> Result<()> {
     let client = authed_client().await?;
-    let messages = client.recent_chat_messages(steamid, count).await?;
+    let messages = client.recent_chat_messages(steamid, count, bbcode).await?;
     if json {
         print_json(&messages);
         return Ok(());

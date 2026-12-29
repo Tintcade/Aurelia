@@ -11,8 +11,13 @@ use steam_vent::ReceivableMessage;
 use steam_vent_chat::ChatClient;
 use steam_vent_proto::steammessages_clientserver::CMsgClientInviteToGame;
 use steam_vent_proto::steammessages_clientserver_2::CMsgClientPlayingSessionState;
+use steam_vent_proto::steammessages_clientserver_friends::{
+    CMsgClientEmoticonList, CMsgClientGetEmoticonList,
+};
 use steam_vent_proto::steammessages_friendmessages_steamclient::{
     CFriendMessages_GetRecentMessages_Request, CFriendMessages_GetRecentMessages_Response,
+    CFriendsMessages_GetActiveMessageSessions_Request,
+    CFriendsMessages_GetActiveMessageSessions_Response,
 };
 use steamid_ng::SteamID;
 use tokio_stream::StreamExt;
@@ -76,6 +81,46 @@ pub struct ChatMessage {
     pub timestamp: u32,
 }
 
+/// A conversation with recent messages.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ChatSession {
+    /// SteamID64 of the friend.
+    pub steamid: u64,
+    /// Unix time of the last message.
+    pub last_message: u32,
+    /// Unix time the conversation was last read.
+    pub last_view: u32,
+    /// Messages not read yet.
+    pub unread: u32,
+}
+
+/// Stickers and emoticons the account owns, most recently used first.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ChatStickers {
+    /// Names for `/sticker <name>`.
+    pub stickers: Vec<String>,
+    /// Names for `:name:`.
+    pub emoticons: Vec<String>,
+}
+
+/// Names by last use, then by when they were received.
+fn owned_stickers(list: CMsgClientEmoticonList) -> ChatStickers {
+    let mut stickers = list.stickers;
+    stickers.sort_by_key(|s| std::cmp::Reverse((s.time_last_used(), s.time_received())));
+    let mut emoticons = list.emoticons;
+    emoticons.sort_by_key(|e| std::cmp::Reverse((e.time_last_used(), e.time_received())));
+    ChatStickers {
+        stickers: stickers.iter().map(|s| s.name().to_string()).collect(),
+        emoticons: emoticons
+            .iter()
+            .map(|e| e.name().trim_matches(':').to_string())
+            .collect(),
+    }
+}
+
+/// Wait for the sticker list.
+const STICKERS_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
 /// Outcome of sending a chat message.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct SentMessage {
@@ -116,7 +161,14 @@ impl SteamClient {
 
     /// Fetch recent messages exchanged with a friend (by SteamID64), in the order
     /// Steam returns them (most-recent first).
-    pub async fn recent_chat_messages(&self, target: u64, count: u32) -> Result<Vec<ChatMessage>> {
+    ///
+    /// With `bbcode`, stickers and emoticons keep their markup.
+    pub async fn recent_chat_messages(
+        &self,
+        target: u64,
+        count: u32,
+        bbcode: bool,
+    ) -> Result<Vec<ChatMessage>> {
         let connection = self.require_connection()?;
         let me = u64::from(connection.steam_id());
         // FriendMessage carries only the 32-bit account id of the sender; compare
@@ -129,6 +181,7 @@ impl SteamClient {
         req.set_steamid2(target);
         req.set_count(count);
         req.set_most_recent_conversation(false);
+        req.set_bbcode_format(bbcode);
 
         let resp: CFriendMessages_GetRecentMessages_Response = connection
             .service_method(req)
@@ -149,6 +202,46 @@ impl SteamClient {
             })
             .collect();
         Ok(messages)
+    }
+
+    /// Conversations with messages since a unix time.
+    pub async fn chat_sessions(&self, since: u32) -> Result<Vec<ChatSession>> {
+        /// Upper half of an individual account's SteamID64.
+        const INDIVIDUAL: u64 = 0x0110_0001_0000_0000;
+        let mut req = CFriendsMessages_GetActiveMessageSessions_Request::new();
+        req.set_lastmessage_since(since);
+        req.set_only_sessions_with_messages(true);
+        let resp: CFriendsMessages_GetActiveMessageSessions_Response = self
+            .require_connection()?
+            .service_method(req)
+            .await
+            .map_err(|e| anyhow!("failed to fetch conversations: {e}"))?;
+        Ok(resp
+            .message_sessions
+            .iter()
+            .map(|s| ChatSession {
+                steamid: INDIVIDUAL | u64::from(s.accountid_friend()),
+                last_message: s.last_message(),
+                last_view: s.last_view(),
+                unread: s.unread_message_count(),
+            })
+            .collect())
+    }
+
+    /// Stickers and emoticons the account owns.
+    pub async fn chat_stickers(&self) -> Result<ChatStickers> {
+        let connection = self.require_connection()?;
+        let mut stream = connection.on::<CMsgClientEmoticonList>();
+        connection
+            .send(CMsgClientGetEmoticonList::new())
+            .await
+            .map_err(|e| anyhow!("failed to ask for stickers: {e}"))?;
+        let list = match tokio::time::timeout(STICKERS_WAIT, stream.next()).await {
+            Ok(Some(Ok(list))) => list,
+            Ok(Some(Err(e))) => bail!("failed to read the stickers: {e}"),
+            _ => bail!("Steam did not send the stickers"),
+        };
+        Ok(owned_stickers(list))
     }
 
     /// Last playing state for this connection.
@@ -255,5 +348,31 @@ mod invite_tests {
     #[test]
     fn unknown_state_is_refused() {
         assert!(check_invite(None, 1942280).is_err());
+    }
+}
+
+#[cfg(test)]
+mod sticker_tests {
+    use super::*;
+    use steam_vent_proto::steammessages_clientserver_friends::cmsg_client_emoticon_list::{
+        Emoticon, Sticker,
+    };
+
+    #[test]
+    fn recently_used_names_come_first() {
+        let mut list = CMsgClientEmoticonList::new();
+        for (name, used, received) in [("Old", 0, 1), ("New", 0, 2), ("Used", 5, 0)] {
+            let mut sticker = Sticker::new();
+            sticker.set_name(name.into());
+            sticker.set_time_last_used(used);
+            sticker.set_time_received(received);
+            list.stickers.push(sticker);
+        }
+        let mut emoticon = Emoticon::new();
+        emoticon.set_name(":steamhappy:".into());
+        list.emoticons.push(emoticon);
+        let owned = owned_stickers(list);
+        assert_eq!(owned.stickers, ["Used", "New", "Old"]);
+        assert_eq!(owned.emoticons, ["steamhappy"]);
     }
 }
